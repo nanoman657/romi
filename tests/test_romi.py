@@ -201,3 +201,106 @@ def test_showcase_julia_verify(tmp_path: Path) -> None:
     assert "ROMI VERIFICATION CERTIFICATE [VERIFIED]" in proc.stdout
     assert "Entries       : 1 proven, 1 refuted, 0 open" in proc.stdout
     assert (emitted / "test_julia_ranges_reverse_typemin.jl").is_file()
+
+
+def test_tier1_emit_bytecode_roundtrip(tmp_path: Path) -> None:
+    out_lean = tmp_path / "StdlibDemoCheck.lean"
+    demo = ROMI_ROOT / "showcase" / "python-tier1" / "tier1_stdlib_demo.py"
+    proc = subprocess.run(
+        [
+            "romi",
+            "emit-bytecode",
+            "--python",
+            "/home/antigravity/.local/py315/bin/python3.15",
+            "--namespace",
+            "UserBytecode.StdlibDemoCheck",
+            "-o",
+            str(out_lean),
+            f"{demo}::demo_tier1",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, f"emit-bytecode failed:\n{proc.stdout}\n{proc.stderr}"
+    text = out_lean.read_text(encoding="utf-8")
+    assert 'def bytecodeVersion : String := "3.15.2"' in text
+    assert 'name := "demo_tier1"' in text
+    assert "def program : Program" in text
+
+
+def test_tier1_romipy_zero_escapes_and_29_areas() -> None:
+    romipy_dir = ROMI_ROOT / "lean" / "romipy"
+    tier1_lean_dir = ROMI_ROOT / "showcase" / "python-tier1" / "lean"
+    assert scan_forbidden_tokens(romipy_dir) == []
+    assert scan_forbidden_tokens(tier1_lean_dir) == []
+
+    lawful_src = (romipy_dir / "RomiPy" / "LawfulExt.lean").read_text(encoding="utf-8")
+    assert "theorem extOM_lawful" in lawful_src
+    assert "theorem allWiredAreas_count : allWiredAreas.length = 29 := rfl" in lawful_src
+
+    ext_src = (romipy_dir / "RomiPy" / "ExtOM.lean").read_text(encoding="utf-8")
+    assert "def allWiredAreas : List String" in ext_src
+
+
+def test_showcase_python_tier1_verify_and_emit_tests(tmp_path: Path) -> None:
+    emitted = tmp_path / "tier1_repro_tests"
+    proc = subprocess.run(
+        ["romi", "verify", "--dir", str(ROMI_ROOT / "showcase" / "python-tier1"), "--emit-tests", str(emitted)],
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, f"Tier 1 verify failed:\n{proc.stdout}\n{proc.stderr}"
+    assert "ROMI VERIFICATION CERTIFICATE [VERIFIED]" in proc.stdout
+    assert "zero-test" in proc.stdout
+    assert "REFINED" in proc.stdout
+    assert "Entries       : 3 proven, 2 refuted, 0 open" in proc.stdout
+    assert (emitted / "test_werkzeug_suffix_range_clamping.py").is_file()
+    assert (emitted / "test_urllib3_dot_segments_trailing_slash.py").is_file()
+
+
+def test_zero_test_mode_rejects_missing_refinement(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import romi.verify as rv
+
+    ws = tmp_path / "zt_ws"
+    (ws / "lean").mkdir(parents=True)
+    (ws / "bugs").mkdir(parents=True)
+    (ws / "romi.toml").write_text(
+        textwrap.dedent(
+            f"""\
+            schema_version = 1
+            mode = "zero-test"
+            require_refinement = true
+
+            [pack]
+            id = "python"
+            display_name = "Python"
+            path = "{PYLEAN_PACK}"
+            """
+        ),
+        encoding="utf-8",
+    )
+    (ws / "lean" / "UserModels.lean").write_text(
+        textwrap.dedent(
+            """\
+            def entries := [
+              { id := "missing-ref-entry"
+                sourceFile := "demo.py"
+                targetFns := ["foo"]
+                statement := "Foo obeys spec."
+                status := .proven }
+            ]
+            """
+        ),
+        encoding="utf-8",
+    )
+    (ws / "review.tsv").write_text(
+        "file\tline\tname\tentry\tverdict\tmirror\tproperty\tsettled\treason\n"
+        "demo.py\t1\tfoo\tmissing-ref-entry\tFAITHFUL\tyes\tyes\tyes\tok\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(rv, "run_lean_audit", lambda _lean_dir: (True, "ROMI AUDIT: 1 properties: 1 proven"))
+    res = rv.verify_workspace(ws)
+    assert not res.ok
+    assert res.zero_test
+    assert any("missing-ref-entry" in e and "refinement" in e for e in res.errors)
+

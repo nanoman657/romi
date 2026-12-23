@@ -54,14 +54,36 @@ See [`showcase/BENCHMARK.md`](showcase/BENCHMARK.md) for the full differential t
 
 ---
 
+## Tier 1: Zero-Test CPython 3.15.2 Bytecode Refinement
+
+`showcase/python-tier1/` removes per-function differential tests completely (`mode = "zero-test"`, `require_refinement = true`): every entry carries a Lean 4 **refinement theorem** (`refinement := some \`...`) proving its mirrored model agrees with the **mechanically emitted CPython 3.15.2 bytecode** (`romi emit-bytecode`) executed by `PyLean.Bytecode.evalFrame` / `RomiPy.evalFunc` under `RomiPy.extOM` (lawful via `RomiPy.extOM_lawful`, all 29 `PyLean` areas wired in `allWiredAreas`):
+
+- **`werkzeug-range-exact-spec`** (`PROVEN | REFINED | FAITHFUL`) — bounds soundness & explicit-range completeness for `Range.range_for_length` + `is_byte_range_valid` (92 + 137 CPython 3.15.2 bytecode slots, nested `CALL 3`).
+- **`werkzeug-suffix-range-satisfiable`** (`REFUTED | REFINED | REPRODUCED | FAITHFUL`) — RFC 9110 §14.1.2 suffix clamping bug reproduced on CPython 3.15.2.
+- **`urllib3-matches-rfc3986`** (`REFUTED | REFINED | REPRODUCED | FAITHFUL`) — RFC 3986 §5.2.4 trailing-slash bug on `"a/.."` (213 bytecode slots), reproduced on CPython 3.15.2.
+- **`urllib3-normalizes-plain-and-middle-dots`** (`PROVEN | REFINED | FAITHFUL`) — plain-path preservation & middle `/./` / `/mid/../` cancellation directly over bytecode-refined `removePathDotSegmentsStr`.
+- **`tier1-stdlib-demo-spec`** (`PROVEN | REFINED | FAITHFUL`) — `IMPORT_NAME math`, `math.gcd`, `bytearray()`/`.append(g % 256)`/`len(buf)`, `str %`, and CPython 3.15.2's 4300-digit `int_max_str_digits` `ValueError` guard (77 bytecode slots, both `.ok` and `.error` unwind/`tracebackHere` paths refined; Pass 1 independent zero-hollow review caught the missing 4300-digit limit in `RomiPy.Gaps.formatConv`, fixed in `Gaps.lean` and re-verified `FAITHFUL` in Pass 2).
+
+```sh
+# Emit CPython 3.15.2 bytecode as a Lean 4 module
+romi emit-bytecode --python /path/to/python3.15 --namespace UserBytecode.MyApp -o MyAppBytecode.lean app.py::my_func
+
+# Verify the zero-test bytecode refinement showcase (0 per-function difftests)
+romi verify --dir showcase/python-tier1 --emit-tests /tmp/romi_tier1_repros
+```
+
+---
+
 ## Repository Layout
 
 ```text
 lean/Romi/                  Language-agnostic Lean 4 library (Registry, Audit, DiffCore)
-romi/                       Stdlib-only Python CLI (init, pack, extract, diff, audit, verify, repin)
+lean/romipy/                RomiPy: all 29 PyLean areas wired, lawful extOM, Gaps (incl. 4300-digit %d guard)
+romi/                       Stdlib-only Python CLI (init, pack, extract, emit-bytecode, diff, audit, verify, repin)
 romi/prompts/               Universal SKILL.md and REVIEW_PROMPT.md rubrics
 packs/julia/                Official JuliaLean Language Pack adapter
 showcase/python/            Verified werkzeug, urllib3, and packaging showcase (built on PyLean)
+showcase/python-tier1/      Zero-test CPython 3.15.2 bytecode refinement showcase (5/5 REFINED + FAITHFUL)
 showcase/julia/             Verified Julia Base.StepRange showcase (built on JuliaLean)
 LANGUAGE_PACK_SPEC.md       Agent-ready specification for adding new formalized languages
 tests/test_romi.py          End-to-end pytest suite

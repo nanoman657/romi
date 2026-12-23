@@ -178,8 +178,25 @@ def cmd_repin(args: argparse.Namespace) -> int:
         st = info["status"]
         if st in ("CHANGED", "MISSING"):
             changed += 1
-        print(f"{st:10s} {target} (sha={info.get('sha256', '-')})")
+        extra = f", bc={info['bytecode_sha256']}" if info.get("bytecode_sha256") else ""
+        print(f"{st:10s} {target} (sha={info.get('sha256', '-')}{extra})")
     return 1 if (changed and not args.write) else 0
+
+
+def cmd_emit_bytecode(args: argparse.Namespace) -> int:
+    from romi.bytecode import DEFAULT_PYLEAN_ROOT, emit_bytecode_file
+
+    pylean_root = Path(args.pylean_root).resolve() if args.pylean_root else DEFAULT_PYLEAN_ROOT
+    info = emit_bytecode_file(
+        target=args.target,
+        output_path=Path(args.output).resolve(),
+        namespace=args.namespace,
+        pylean_root=pylean_root,
+        python=args.python,
+        allow_mismatch=args.allow_version_mismatch,
+    )
+    print(json.dumps(info, indent=2))
+    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -235,6 +252,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_rep.add_argument("--write", action="store_true", help="Update repin-lock.json")
     p_rep.add_argument("targets", nargs="*")
     p_rep.set_defaults(func=cmd_repin)
+
+    p_ebc = sub.add_parser("emit-bytecode", help="Emit unspecialized CPython 3.15.2 bytecode as a Lean file")
+    p_ebc.add_argument("target", help="<file.py>::<qualname[,qualname2...]> (or <file.py> for module)")
+    p_ebc.add_argument("-o", "--output", required=True, help="Output .lean file path")
+    p_ebc.add_argument("--namespace", default=None, help="Lean namespace (default: UserBytecode.<Stem>)")
+    p_ebc.add_argument("--pylean-root", default=None, help="Path to python-formalization checkout")
+    p_ebc.add_argument("--python", default=None, help="Explicit path to python3.15 executable")
+    p_ebc.add_argument("--allow-version-mismatch", action="store_true")
+    p_ebc.set_defaults(func=cmd_emit_bytecode)
 
     return ap
 

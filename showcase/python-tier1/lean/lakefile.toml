@@ -1,0 +1,20 @@
+name = "RomiTier1Showcase"
+defaultTargets = ["UserModels"]
+
+[[require]]
+name = "Romi"
+path = "../../../lean"
+
+[[require]]
+name = "RomiPy"
+path = "../../../lean/romipy"
+
+[[lean_lib]]
+name = "UserBytecode"
+roots = ["UserBytecode"]
+moreLeanArgs = ["-M4000"]
+
+[[lean_lib]]
+name = "UserModels"
+roots = ["UserModels"]
+moreLeanArgs = ["-M4000"]

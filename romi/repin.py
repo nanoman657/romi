@@ -48,10 +48,18 @@ def run_repin(workspace_dir: Path, targets: list[str], write_lock: bool = False)
             "start_line": info["start_line"],
             "end_line": info["end_line"],
         }
+        if pack.pack_id == "python" and "::" in target:
+            try:
+                from romi.bytecode import bytecode_sha256, dump_bytecode_json
+                fp, qp = target.split("::", 1)
+                bc_payload = dump_bytecode_json(Path(fp), [q.strip() for q in qp.split(",") if q.strip()])
+                rec["bytecode_sha256"] = bytecode_sha256(bc_payload)
+            except Exception:
+                pass
         new_lock[target] = rec
         if target not in old_lock:
             report[target] = {"status": "NEW", **rec}
-        elif old_lock[target]["sha256"] == digest:
+        elif old_lock[target]["sha256"] == digest and old_lock[target].get("bytecode_sha256") == rec.get("bytecode_sha256"):
             moved = (
                 old_lock[target]["start_line"] != rec["start_line"]
                 or old_lock[target]["end_line"] != rec["end_line"]

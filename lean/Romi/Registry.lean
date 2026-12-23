@@ -36,6 +36,8 @@ structure Entry where
   thm : Option Lean.Name := none
   /-- Required for `refuted` entries: bug/reproducer id under `bugs/`. -/
   bug : Option String := none
+  /-- Optional (required in zero-test mode): theorem proving bytecode refinement via `evalFunc`/`evalFrame`. -/
+  refinement : Option Lean.Name := none
   notes : String := ""
   deriving Inhabited
 

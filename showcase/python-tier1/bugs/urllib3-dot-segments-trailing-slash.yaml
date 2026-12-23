@@ -1,0 +1,14 @@
+id: urllib3-dot-segments-trailing-slash
+title: "_remove_path_dot_segments drops required trailing slash on relative paths collapsing to root ('a/..')"
+priority: P2
+kind: rfc-violation
+package: urllib3
+source: "urllib3/util/url.py:323-350"
+promised_by: "RFC 3986 §5.2.4 (explicitly cited at urllib3/util/url.py:324)"
+cause: |
+  For `path = "a/.."`, `output` becomes `[]` after popping `'a'`. Line 347 appends a
+  single `""` so `output = [""]`, and `"/".join([""])` returns `""` instead of `"/"`.
+expected: "'/'"
+actual: "''"
+reproducer_script: "urllib3-dot-segments-trailing-slash.py"
+possible_fix: "Strip leading './' and '../' prefixes (RFC 3986 §5.2.4 Rule A), return '' on bare '.'/'..', and push '/'-prefixed segment tokens onto the output stack (appending '/' on a trailing '.'/'..' segment) as proven equivalent to RFC 3986 §5.2.4 in `urllib3-fixed-matches-rfc3986`."

@@ -23,6 +23,7 @@ class EntryStatus:
     target_fns: list[str]
     statement: str
     bug: str | None = None
+    refinement: str | None = None
     review_verdict: str = "UNREVIEWED"
     review_reason: str = ""
     repro_passed: bool | None = None
@@ -36,6 +37,7 @@ class VerificationResult:
     runtime_version: str
     audit_ok: bool
     audit_output: str
+    zero_test: bool = False
     entries: list[EntryStatus] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
 
@@ -125,6 +127,7 @@ def parse_workspace_registry(lean_dir: Path) -> list[EntryStatus]:
             fm = re.search(r'\b(?:sourceFile|pyFile)\s*:=\s*"([^"]*)"', block)
             stm = re.search(r'\bstatement\s*:=\s*"([^"]*)"', block)
             bm = re.search(r'\bbug\s*:=\s*some\s*"([^"]+)"', block)
+            rm = re.search(r"\brefinement\s*:=\s*some\s*`+([A-Za-z0-9_.']+)", block)
             fns_m = re.search(r"\b(?:targetFns|pyFns)\s*:=\s*\[([^\]]*)\]", block)
             fns = re.findall(r'"([^"]+)"', fns_m.group(1)) if fns_m else []
             entries.append(
@@ -135,6 +138,7 @@ def parse_workspace_registry(lean_dir: Path) -> list[EntryStatus]:
                     target_fns=fns,
                     statement=stm.group(1) if stm else "",
                     bug=bm.group(1) if bm else None,
+                    refinement=rm.group(1) if rm else None,
                 )
             )
     return entries
@@ -192,6 +196,8 @@ def verify_workspace(workspace_dir: Path, require_faithful: bool = True) -> Veri
         raise FileNotFoundError(f"romi.toml not found in {workspace_dir}; run `romi init` first")
     cfg = tomllib.loads(cfg_path.read_text(encoding="utf-8"))
     pack = load_pack(cfg["pack"]["path"])
+    mode = str(cfg.get("mode", cfg.get("pack", {}).get("mode", "standard")))
+    require_refinement = bool(cfg.get("require_refinement", False)) or mode == "zero-test"
 
     lean_dir = workspace_dir / "lean"
     bugs_dir = workspace_dir / "bugs"
@@ -215,6 +221,11 @@ def verify_workspace(workspace_dir: Path, require_faithful: bool = True) -> Veri
                 if (e.source_file, fn) in reviews:
                     e.review_verdict, e.review_reason = reviews[(e.source_file, fn)]
                     break
+
+        if require_refinement and e.status in ("proven", "refuted") and not e.refinement:
+            errors.append(
+                f"{e.id}: zero-test mode requires a bytecode refinement theorem (none declared)"
+            )
 
         if e.status == "proven" and require_faithful and e.review_verdict != "FAITHFUL":
             errors.append(
@@ -247,6 +258,7 @@ def verify_workspace(workspace_dir: Path, require_faithful: bool = True) -> Veri
         runtime_version=pack.runtime_version,
         audit_ok=audit_ok,
         audit_output=audit_output,
+        zero_test=require_refinement,
         entries=entries,
         errors=errors,
     )
@@ -261,6 +273,10 @@ def format_certificate(res: VerificationResult) -> str:
     lines = [
         f"=== ROMI VERIFICATION CERTIFICATE [{status_banner}] ===",
         f"Language Pack : {res.pack_id} ({res.runtime_version})",
+    ]
+    if res.zero_test:
+        lines.append("Verification Mode : zero-test (bytecode refinement, 0 per-function difftests)")
+    lines += [
         f"Lean Audit    : {'PASS' if res.audit_ok else 'FAIL'}",
         f"Entries       : {len(proven)} proven, {len(refuted)} refuted, {len(opened)} open",
         "",
@@ -268,8 +284,12 @@ def format_certificate(res: VerificationResult) -> str:
     if proven:
         lines.append("Proven Properties:")
         for e in proven:
+            tags = ["PROVEN"]
+            if e.refinement:
+                tags.append("REFINED")
+            tags.append(e.review_verdict)
             lines.append(
-                f"  [PROVEN | {e.review_verdict}] {e.id} ({e.source_file} :: {', '.join(e.target_fns)})"
+                f"  [{' | '.join(tags)}] {e.id} ({e.source_file} :: {', '.join(e.target_fns)})"
             )
             if e.statement:
                 lines.append(f"    {e.statement}")
@@ -277,8 +297,12 @@ def format_certificate(res: VerificationResult) -> str:
         lines.append("Refuted Properties (Confirmed Runtime Bugs):")
         for e in refuted:
             rstat = "REPRODUCED" if e.repro_passed else "REPRO_FAILED"
+            tags = ["REFUTED"]
+            if e.refinement:
+                tags.append("REFINED")
+            tags.extend([rstat, e.review_verdict])
             lines.append(
-                f"  [REFUTED | {rstat} | {e.review_verdict}] {e.id} (bug={e.bug})"
+                f"  [{' | '.join(tags)}] {e.id} (bug={e.bug})"
             )
             if e.statement:
                 lines.append(f"    {e.statement}")

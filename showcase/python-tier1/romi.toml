@@ -1,0 +1,8 @@
+schema_version = 1
+mode = "zero-test"
+require_refinement = true
+
+[pack]
+id = "python"
+display_name = "Python (PyLean 3.15.2 — Tier 1 Zero-Test)"
+path = "/home/antigravity/nanoman657/python-formalization"

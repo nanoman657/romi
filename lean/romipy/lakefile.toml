@@ -1,0 +1,15 @@
+name = "RomiPy"
+defaultTargets = ["RomiPy"]
+
+[[require]]
+name = "Romi"
+path = ".."
+
+[[require]]
+name = "PyLean"
+path = "../../../python-formalization/lean"
+
+[[lean_lib]]
+name = "RomiPy"
+roots = ["RomiPy"]
+moreLeanArgs = ["-M4000"]

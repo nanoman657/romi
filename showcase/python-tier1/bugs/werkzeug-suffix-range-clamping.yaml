@@ -1,0 +1,15 @@
+id: werkzeug-suffix-range-clamping
+title: "Range.range_for_length rejects valid suffix byte ranges longer than representation length"
+priority: P2
+kind: spec-violation
+package: werkzeug
+source: "werkzeug/datastructures/range.py:76-83"
+promised_by: "RFC 9110 §14.1.2 (suffix-byte-range-spec)"
+cause: |
+  When `end is None` and `start < 0`, `range_for_length` computes `start += length`
+  without clamping at 0. If `abs(start) > length > 0`, `start` remains negative and
+  `is_byte_range_valid(start, length, length)` returns `False`, yielding `None`.
+expected: "(0, 100)"
+actual: "None"
+reproducer_script: "werkzeug-suffix-range-clamping.py"
+possible_fix: "start = max(0, start + length)"
