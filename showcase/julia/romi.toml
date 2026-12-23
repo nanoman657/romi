@@ -1,0 +1,6 @@
+schema_version = 1
+
+[pack]
+id = "julia"
+display_name = "Julia 1.11 (JuliaLean)"
+path = "/home/antigravity/nanoman657/romi/packs/julia"

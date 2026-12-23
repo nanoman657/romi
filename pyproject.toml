@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "romi"
+version = "0.1.0"
+description = "Language-agnostic Lean 4 formal verifier for ordinary source code with finished proofs and zero-hollow review"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+dependencies = []
+
+[project.scripts]
+romi = "romi.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["romi*"]
+
+[tool.setuptools.package-data]
+romi = ["prompts/*.md"]

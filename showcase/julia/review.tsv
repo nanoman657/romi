@@ -1,0 +1,3 @@
+file	line	name	entry	verdict	mirror	property	settled	reason
+base/range.jl	1382	Base._reverse, Base.StepRange	julia-ranges-reverse-typemin	FAITHFUL	yes	yes	yes	Exact mirror of base/range.jl:334-384 and 1382 (with wrapping negate on Int8) refutes count preservation on 0:-128:-128; Audit passes and bugs/julia-ranges-reverse-typemin.jl prints REPRODUCED julia-ranges-reverse-typemin on Julia 1.11.9.
+base/range.jl	1382	Base._reverse (patched)	julia-ranges-reverse-exact-spec	FAITHFUL	yes	yes	yes	Faithful patched mirror with widened non-wrapping step negation proves start=stop, step=-step (defeating identity stub), exact element-count preservation, and non-empty stop=start; smoke-tested on Julia 1.11.9 and Audit passes.

@@ -1,0 +1,33 @@
+schema_version = 1
+
+[pack]
+id = "julia"
+display_name = "Julia 1.11 (JuliaLean)"
+language_extensions = [".jl"]
+runtime_version = "1.11.9"
+upstream_repo = "MilesCranmer/julia-in-lean"
+upstream_commit = "de862b5"
+
+[lean]
+package_name = "JuliaLean"
+lean_dir = "lean"
+toolchain_file = "lean/lean-toolchain"
+core_module = "JuliaLean.Core"
+diff_core_module = "Romi.DiffCore"
+registry_module = "Romi.Registry"
+
+[cache]
+mode = "per-area"
+format = "zst"
+manifest_url_template = "https://github.com/nanoman657/romi/releases/download/julia-cache-{git_sha}/cache-manifest.json"
+area_url_template = "https://github.com/nanoman657/romi/releases/download/julia-cache-{git_sha}/{filename}"
+
+[adapters]
+gen_index = ["python3", "adapters/gen_index.py"]
+extract = ["python3", "adapters/extract.py"]
+diff_runner = ["julia", "adapters/diff_runner.jl"]
+pack_cache = ["python3", "adapters/pack_cache.py"]
+repro_cmd = ["julia", "{script}"]
+
+[prompts]
+language_pitfalls = "language_pitfalls.md"

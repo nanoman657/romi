@@ -1,0 +1,19 @@
+name = "RomiWorkspace"
+defaultTargets = ["UserModels"]
+
+[[require]]
+name = "Romi"
+path = "/home/antigravity/nanoman657/romi/lean"
+
+[[require]]
+name = "JuliaLean"
+path = "/home/antigravity/nanoman657/romi/packs/julia/lean"
+
+[[lean_lib]]
+name = "UserModels"
+roots = ["UserModels"]
+moreLeanArgs = ["-M4000"]
+
+[[lean_exe]]
+name = "showcasediff"
+root = "DiffMain"

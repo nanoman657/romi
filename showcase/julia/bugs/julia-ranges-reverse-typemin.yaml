@@ -1,0 +1,15 @@
+id: julia-ranges-reverse-typemin
+title: "reverse(::StepRange{Int8, Int8}) returns empty range when step == typemin(Int8)"
+priority: P2
+kind: overflow-wraparound
+package: Base
+source: "base/range.jl:1382"
+promised_by: "Base.reverse docstring"
+cause: |
+  `_reverse(r::OrdinalRange, ::Colon)` negates `step(r)` in its fixed-width signed type.
+  For `step == typemin(Int8) == -128`, two's-complement negation wraps back to `-128`,
+  turning a 2-element descending range `0:-128:-128` into an empty range `-128:-128:0`.
+expected: "length(reverse(r)) == 2"
+actual: "length(reverse(r)) == 0"
+reproducer_script: "julia-ranges-reverse-typemin.jl"
+possible_fix: "Widen or handle typemin step negation without wraparound."

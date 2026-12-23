@@ -1,0 +1,19 @@
+name = "RomiWorkspace"
+defaultTargets = ["UserModels"]
+
+[[require]]
+name = "Romi"
+path = "/home/antigravity/nanoman657/romi/lean"
+
+[[require]]
+name = "PyLean"
+path = "/home/antigravity/nanoman657/python-formalization/lean"
+
+[[lean_lib]]
+name = "UserModels"
+roots = ["UserModels"]
+moreLeanArgs = ["-M4000"]
+
+[[lean_exe]]
+name = "showcasediff"
+root = "DiffMain"

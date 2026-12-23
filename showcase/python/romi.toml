@@ -1,0 +1,6 @@
+schema_version = 1
+
+[pack]
+id = "python"
+display_name = "CPython 3.15.2"
+path = "/home/antigravity/nanoman657/python-formalization"

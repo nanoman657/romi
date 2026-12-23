@@ -1,0 +1,7 @@
+name = "Romi"
+defaultTargets = ["Romi"]
+
+[[lean_lib]]
+name = "Romi"
+roots = ["Romi"]
+moreLeanArgs = ["-M4000"]
